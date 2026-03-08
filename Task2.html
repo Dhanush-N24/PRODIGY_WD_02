@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Stopwatch</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap');
+        
+        .timer-font {
+            font-family: 'JetBrains+Mono', monospace;
+        }
+
+        .lap-item {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom scrollbar for lap list */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden">
+        <!-- Timer Display Header -->
+        <div class="bg-slate-800 p-12 text-center">
+            <h1 class="text-slate-400 uppercase tracking-widest text-xs font-bold mb-4">Stopwatch</h1>
+            <div id="display" class="timer-font text-6xl text-white font-medium">
+                00:00:00<span class="text-3xl text-blue-400">.00</span>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="p-8">
+            <div class="flex justify-between items-center gap-4 mb-8">
+                <button id="resetBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl transition-all active:scale-95">
+                    Reset
+                </button>
+                
+                <button id="startPauseBtn" class="w-20 h-20 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg shadow-blue-200 transition-all active:scale-90">
+                    <svg id="playIcon" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                    </svg>
+                </button>
+
+                <button id="lapBtn" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl transition-all active:scale-95">
+                    Lap
+                </button>
+            </div>
+
+            <!-- Laps Table -->
+            <div class="border-t border-slate-100 pt-6">
+                <div class="flex justify-between text-slate-400 text-sm font-bold mb-4 px-2">
+                    <span>LAP</span>
+                    <span>TIME</span>
+                </div>
+                <div id="lapsContainer" class="custom-scroll h-48 overflow-y-auto space-y-2">
+                    <!-- Laps will be injected here -->
+                    <div class="text-center text-slate-300 py-10 italic text-sm">No laps recorded</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let startTime;
+        let elapsedTime = 0;
+        let timerInterval;
+        let laps = [];
+
+        const display = document.getElementById('display');
+        const startPauseBtn = document.getElementById('startPauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const lapBtn = document.getElementById('lapBtn');
+        const lapsContainer = document.getElementById('lapsContainer');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+
+        function timeToString(time) {
+            let diffInHrs = time / 3600000;
+            let hh = Math.floor(diffInHrs);
+
+            let diffInMin = (diffInHrs - hh) * 60;
+            let mm = Math.floor(diffInMin);
+
+            let diffInSec = (diffInMin - mm) * 60;
+            let ss = Math.floor(diffInSec);
+
+            let diffInMs = (diffInSec - ss) * 100;
+            let ms = Math.floor(diffInMs);
+
+            let formattedMM = mm.toString().padStart(2, "0");
+            let formattedSS = ss.toString().padStart(2, "0");
+            let formattedMS = ms.toString().padStart(2, "0");
+            let formattedHH = hh.toString().padStart(2, "0");
+
+            return `${formattedHH}:${formattedMM}:${formattedSS}<span class="text-3xl text-blue-400">.${formattedMS}</span>`;
+        }
+
+        function print(txt) {
+            display.innerHTML = txt;
+        }
+
+        function start() {
+            startTime = Date.now() - elapsedTime;
+            timerInterval = setInterval(function printTime() {
+                elapsedTime = Date.now() - startTime;
+                print(timeToString(elapsedTime));
+            }, 10);
+            showButtonState(true);
+        }
+
+        function pause() {
+            clearInterval(timerInterval);
+            showButtonState(false);
+        }
+
+        function reset() {
+            clearInterval(timerInterval);
+            print("00:00:00<span class='text-3xl text-blue-400'>.00</span>");
+            elapsedTime = 0;
+            laps = [];
+            lapsContainer.innerHTML = '<div class="text-center text-slate-300 py-10 italic text-sm">No laps recorded</div>';
+            showButtonState(false);
+        }
+
+        function lap() {
+            if (elapsedTime === 0) return;
+            
+            if (laps.length === 0) lapsContainer.innerHTML = '';
+            
+            const lapTime = elapsedTime;
+            laps.push(lapTime);
+            
+            const lapElement = document.createElement('div');
+            lapElement.className = 'lap-item flex justify-between items-center p-3 bg-slate-50 rounded-xl font-medium text-slate-700';
+            lapElement.innerHTML = `
+                <span class="text-slate-400 text-sm">#${laps.length}</span>
+                <span class="timer-font">${timeToString(lapTime)}</span>
+            `;
+            
+            lapsContainer.prepend(lapElement);
+        }
+
+        function showButtonState(isRunning) {
+            if (isRunning) {
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                startPauseBtn.classList.replace('bg-blue-500', 'bg-orange-500');
+                startPauseBtn.classList.replace('hover:bg-blue-600', 'hover:bg-orange-600');
+            } else {
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                startPauseBtn.classList.replace('bg-orange-500', 'bg-blue-500');
+                startPauseBtn.classList.replace('hover:bg-orange-600', 'hover:bg-blue-600');
+            }
+        }
+
+        startPauseBtn.addEventListener('click', () => {
+            const isRunning = !pauseIcon.classList.contains('hidden');
+            if (isRunning) {
+                pause();
+            } else {
+                start();
+            }
+        });
+
+        resetBtn.addEventListener('click', reset);
+        lapBtn.addEventListener('click', lap);
+    </script>
+</body>
+</html>
